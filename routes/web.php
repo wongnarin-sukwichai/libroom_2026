@@ -98,6 +98,7 @@ Route::middleware('auth:admin')->group(function () {
     Route::post('/admin/bookings/walkin', [AdminBookingController::class, 'walkinStore']);
 
     Route::get('/admin/stats/usage', [AdminStatsController::class, 'usage']);
+    Route::get('/admin/stats/usage/mom', [AdminStatsController::class, 'monthOverMonth']);
 
     // ผังห้อง (BookingBoard) ใช้รายการห้อง — read-only
     Route::get('/admin/rooms', [AdminRoomController::class, 'index']);

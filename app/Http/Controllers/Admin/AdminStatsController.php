@@ -11,6 +11,12 @@ class AdminStatsController extends Controller
 {
     private const MAX_MONTHS = 24;
 
+    // GET /admin/stats/usage/mom — เดือนนี้ (ถึงวันนี้) เทียบช่วงวันเดียวกันของเดือนก่อน
+    public function monthOverMonth()
+    {
+        return response()->json(UsageStats::monthOverMonth(Carbon::now('Asia/Bangkok')));
+    }
+
     // GET /admin/stats/usage?from=Y-m&to=Y-m — ไม่ส่ง = เดือนปัจจุบัน
     public function usage(Request $request)
     {

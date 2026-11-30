@@ -91,6 +91,54 @@ class UsageStats
         ];
     }
 
+    /**
+     * เดือนนี้ (วันที่ 1 → วันนี้) เทียบ "ช่วงวันเดียวกัน" ของเดือนก่อน แยกตาม location
+     * เดือนนี้ยังไม่จบ → เทียบกับทั้งเดือนก่อนจะดูลดลงเสมอ จึงตัดเดือนก่อนให้ยาวเท่ากัน
+     * (เดือนก่อนสั้นกว่า เช่น 31 มี.ค. → ก.พ. ถึงสิ้นเดือน)
+     */
+    public static function monthOverMonth(Carbon $today): array
+    {
+        $curStart  = $today->copy()->startOfMonth();
+        $curEnd    = $today->copy()->startOfDay();
+        $prevStart = $curStart->copy()->subMonthNoOverflow();
+        $prevEnd   = $prevStart->copy()->day(min($today->day, $prevStart->daysInMonth));
+
+        $count = fn (Carbon $a, Carbon $b) => DB::table('bookings')
+            ->join('booking_groups', 'booking_groups.id', '=', 'bookings.group_id')
+            ->join('rooms', 'rooms.id', '=', 'booking_groups.room_id')
+            ->join('zones', 'zones.id', '=', 'rooms.zone_id')
+            ->whereIn('bookings.status', self::COUNTED_STATUSES)
+            ->whereBetween('booking_groups.date', [$a->toDateString(), $b->toDateString()])
+            ->groupBy('zones.loc_id')
+            ->select('zones.loc_id', DB::raw('COUNT(DISTINCT bookings.user_id, booking_groups.room_id, booking_groups.date) as people'))
+            ->pluck('people', 'zones.loc_id');
+
+        $cur  = $count($curStart, $curEnd);
+        $prev = $count($prevStart, $prevEnd);
+
+        // เฉพาะ location ที่มี zone — ลำดับเดียวกับ monthly() (สีอาคารจะตรงกัน)
+        $locations = Location::has('zones')->orderBy('id')->get(['id', 'title'])
+            ->map(fn ($l) => [
+                'id'      => $l->id,
+                'title'   => $l->title,
+                'current' => (int) ($cur[$l->id] ?? 0),
+                'previous'=> (int) ($prev[$l->id] ?? 0),
+            ])->values();
+
+        $range = fn (Carbon $a, Carbon $b) => $a->day === $b->day
+            ? $a->day . ' ' . self::monthLabel($a)
+            : $a->day . '–' . $b->day . ' ' . self::monthLabel($a);
+
+        return [
+            'unit'           => 'คน',
+            'current_label'  => self::monthLabel($curStart),
+            'previous_label' => self::monthLabel($prevStart),
+            'current_range'  => $range($curStart, $curEnd),
+            'previous_range' => $range($prevStart, $prevEnd),
+            'locations'      => $locations,
+        ];
+    }
+
     /** "ตุลาคม 2569" */
     public static function monthLabel(Carbon $m): string
     {
