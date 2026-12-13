@@ -158,7 +158,11 @@ class CancelExpiredBookings extends Command
     {
         // slot จบเมื่อ: date + (time_id + 1):00:00 <= NOW()
         // ครอบทุกห้อง (auto/manual, มี/ไม่มี access control) — เช็คอินไม่ว่าจะผ่าน kiosk หรือปุ่มเจ้าหน้าที่
+        // ดูแค่วันนี้ + เมื่อวาน: cron รันทุกนาที slot ที่จบแล้วถูก mark ภายใน ~1 นาทีอยู่แล้ว
+        // (booking_groups ยังเป็น confirmed ตลอดไป → ถ้าไม่จำกัดวัน จะวนตรวจประวัติทั้งหมดทุกนาที
+        //  = สาเหตุ cron ช้าจนซ้อนและ MySQL เต็มบน host 2026-12-12) — เมื่อวาน = เผื่อ slot ข้ามเที่ยงคืน/cron หยุดสั้น ๆ
         $ended = BookingGroup::where('status', 'confirmed')
+            ->where('date', '>=', Carbon::today()->subDay()->toDateString())
             ->whereRaw('TIMESTAMP(date, MAKETIME(time_id + 1, 0, 0)) <= NOW()')
             ->get();
 
