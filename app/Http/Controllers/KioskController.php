@@ -27,7 +27,9 @@ class KioskController extends Controller
             return response()->json([]);
         }
 
-        $room = Room::find($roomId);
+        // เครื่องบางตัวยังส่งเลขห้องเดิม → แปลงเป็น id ปัจจุบัน (config/kiosk.php)
+        // response ด้านล่างยังตอบ room_id ตามที่เครื่องส่งมา
+        $room = Room::find(config('kiosk.room_aliases', [])[$roomId] ?? $roomId);
         if (! $room) {
             return response()->json([]);
         }
