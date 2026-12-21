@@ -202,6 +202,7 @@ settings   (key–value config ทั้งระบบ)
 |--------|-----|----------|
 | GET | `/api/getAccess/{roomId}/{code}` | Kiosk ตรวจสิทธิ์เข้าห้อง |
 | GET | `/api/stats/usage` | สถิติการเข้าใช้งาน **เดือนปัจจุบัน** ให้ระบบภายนอก — token แยก `LIBROOM_STATS_API_TOKEN` (`api.token:stats_api_token`) |
+| GET | `/api/stats/usage/summary` | ชุดเดียวจบสำหรับแดชบอร์ด LibBoard: รายเดือนทั้งปี (ปีปฏิทิน) + เทียบเดือนก่อน + ราย zone (คนแยกห้อง, รายชั่วโมงเดือนนี้, การจองวันนี้) — token เดียวกับด้านบน, ยอดรวมเท่านั้น (`UsageStats::zoneDetails`) |
 
 **สถิติการเข้าใช้งาน** (`App\Support\UsageStats`, ใช้ร่วม admin + API): นับ `bookings.status = checked_in`, 1 คน × 1 ห้อง × 1 วัน = 1 คน, จัดกลุ่ม location → zone รายเดือน — staff booking ไม่ถูกนับ (ไม่มีแถว bookings). หน้า admin = แท็บ "สถิติการเข้าใช้งาน" (admin+staff เห็น) → `GET /admin/stats/usage?from=Y-m&to=Y-m` (default เดือนนี้, สูงสุด 24 เดือน)
 
@@ -249,6 +250,35 @@ settings   (key–value config ทั้งระบบ)
 - [ ] **ไม่กรอง past slots**: frontend/backend ไม่ block การจอง slot ที่เวลาผ่านไปแล้วในวันเดียวกัน
 - [ ] **Email / Notification**: ยังไม่มีระบบแจ้งเตือนเมื่อ approved/rejected
 - [ ] **Scheduler ยังไม่รันบน local** — `bookings:cancel-expired` ต้องตั้ง cron ตอน deploy
+
+---
+
+## ไอเดียที่รอทำ: สถานะห้องตอนนี้ + สีห้องบนโมเดล 3D (ผู้ใช้ตัดสินใจ 2026-12-21 · ยังไม่ได้เริ่ม ให้คุยแบบก่อนลงมือ)
+
+**ต้องการ:** แสดงว่าตอนนี้แต่ละห้องว่างหรือมีคนใช้ ด้วย (1) รายการห้องพร้อมสถานะ และ (2) สีพื้นห้องบนโมเดลอาคาร 3D
+**ทำไมทำที่นี่:** เดิมอยู่ในแดชบอร์ด `c:\xampp\htdocs\libboard_new` แต่ libroom มีข้อมูลการจองในฐานตัวเอง ดึงตรงได้ไม่ต้องผ่าน API จึงถอดออกจาก LibBoard แล้ว (LibBoard เหลือแค่สถิติรายงาน เดือนนี้/ปีนี้)
+
+**หน้าตาเดิมใน LibBoard (ข้อมูลจำลอง) ใช้เป็นต้นแบบ:**
+
+| สถานะ | ความหมาย | ข้อความใต้ชื่อห้อง | สีพื้นห้อง ปกติ / โฮโลแกรม |
+|---|---|---|---|
+| `free` | ว่าง | "ว่าง" | `#b9dfc3` / `#3dff9e` เขียว |
+| `soon` | มีจองเร็ว ๆ นี้ | "จอง 11:00" | `#f0cf8e` / `#ffc247` ส้ม |
+| `use` | กำลังใช้ | "ถึง 12:00" | `#e8a29a` / `#ff5a6e` แดง |
+
+**โค้ดเดิม:** อยู่ใน git ของ libboard_new commit `6baff85` (ไฟล์ปัจจุบันถอดออกแล้ว) เช่น `git -C c:/xampp/htdocs/libboard_new show 6baff85:resources/js/dashboard/buildingScene.js`
+- `buildingScene.js` = โมเดล 3D ทั้งอาคาร · `applyRooms(list)` ทาสี `FL[4].studyRooms` ตามลำดับ C1–C5, B1–B8, A1–A8 (three.js ล็อก 0.147.0)
+- `StatsPanel.vue` (บล็อก `type === 'rooms'` + คำอธิบายสี), `hotspots.js`, `resources/css/dashboard.css` (`.dash .rooms`, `.legend`)
+- `app/Support/DashboardData.php` = รูปแบบข้อมูล `['C1', 'use', 'ถึง 12:00']`
+
+**ข้อมูลที่มีใน libroom แล้ว:** `booking_groups` (`room_id`, `date`, `time_id` = ชั่วโมง, `status`) + `bookings.status` (`checked_in`) · `boardSummary` ให้ยอดทั้งวัน ยังไม่ใช่สถานะ ณ ชั่วโมงนี้
+**จับคู่กับโมเดล:** ห้องเรียนรู้ A/B/C ชั้น 4 = zone 1/2/3 · ROOM 01–07 ชั้น 3 = zone 4 (PAVILION ROOM) · NAP Zone = zone 5 — จับคู่ด้วย `room_id` ไม่ใช่ลำดับในรายการ
+
+**ต้องถามผู้ใช้ก่อนทำ:**
+- แสดงที่หน้าไหน (หน้าแรกสมาชิก / ผังห้องหลังบ้าน / จอ kiosk) และเอาโมเดล 3D มาทั้งอาคารหรือเฉพาะชั้น
+- "กำลังใช้" = เช็คอินแล้ว หรือแค่ถึงเวลาที่จอง · "เร็ว ๆ นี้" = ก่อนกี่นาที · ห้องที่ปิดและการจองโดยเจ้าหน้าที่ (ไม่มีแถว `bookings`) แสดงสีอะไร
+- ห้องไม่ตรงกัน: โมเดลมี C 5 ห้อง ในฐานมี 3 · โมเดลมี NAP 6 เตียง ในฐานมี 12
+- หน้าสาธารณะแสดงเฉพาะสถานะห้อง ห้ามมีชื่อ/รหัสผู้จอง
 
 ---
 

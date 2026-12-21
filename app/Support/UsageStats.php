@@ -139,6 +139,60 @@ class UsageStats
         ];
     }
 
+    /**
+     * รายละเอียดราย zone ของเดือนนี้ + วันนี้ (ใช้ใน GET /api/stats/usage/summary)
+     * - rooms:  คนเดือนนี้แยกห้อง (นิยาม "คน" เดียวกับ monthly() → รวมทุกห้อง = ยอด zone)
+     * - hourly: คนที่ใช้ในแต่ละชั่วโมง รวมทั้งเดือน (จอง 2 ชม. นับทั้ง 2 ชม. → รวมแล้วมากกว่ายอดคนได้)
+     * - bookings_today: 1 ผู้จอง × 1 ห้อง × 1 วัน = 1 ครั้ง (จองติดกันหลายชั่วโมงนับ 1), ไม่นับ staff booking / pending / ยกเลิก
+     *
+     * @return array<int, array{rooms: array, hourly: array, bookings_today: int}>  key = zone id
+     */
+    public static function zoneDetails(Carbon $today): array
+    {
+        $people = fn () => DB::table('bookings')
+            ->join('booking_groups', 'booking_groups.id', '=', 'bookings.group_id')
+            ->join('rooms', 'rooms.id', '=', 'booking_groups.room_id')
+            ->whereIn('bookings.status', self::COUNTED_STATUSES)
+            ->whereBetween('booking_groups.date', [
+                $today->copy()->startOfMonth()->toDateString(),
+                $today->copy()->endOfMonth()->toDateString(),
+            ]);
+        $distinct = DB::raw('COUNT(DISTINCT bookings.user_id, booking_groups.room_id, booking_groups.date) as people');
+
+        $byRoom = $people()->groupBy('rooms.id')->select('rooms.id', $distinct)->pluck('people', 'id');
+
+        $byHour = $people()
+            ->groupBy('rooms.zone_id', 'booking_groups.time_id')
+            ->select('rooms.zone_id', 'booking_groups.time_id', $distinct)
+            ->orderBy('booking_groups.time_id')
+            ->get()
+            ->groupBy('zone_id');
+
+        $todayCounts = DB::table('booking_groups')
+            ->join('rooms', 'rooms.id', '=', 'booking_groups.room_id')
+            ->where('booking_groups.date', $today->toDateString())
+            ->whereIn('booking_groups.status', ['waiting_confirm', 'confirmed'])
+            ->whereNotNull('booking_groups.lead_user_id')
+            ->groupBy('rooms.zone_id')
+            ->select('rooms.zone_id', DB::raw('COUNT(DISTINCT booking_groups.lead_user_id, booking_groups.room_id) as total'))
+            ->pluck('total', 'zone_id');
+
+        return DB::table('rooms')->orderBy('id')->get(['id', 'title', 'zone_id'])
+            ->groupBy('zone_id')
+            ->map(fn ($rooms, $zoneId) => [
+                'rooms'  => $rooms->map(fn ($r) => [
+                    'id'    => $r->id,
+                    'title' => $r->title,
+                    'count' => (int) ($byRoom[$r->id] ?? 0),
+                ])->values()->all(),
+                'hourly' => ($byHour[$zoneId] ?? collect())
+                    ->map(fn ($h) => ['hour' => (int) $h->time_id, 'count' => (int) $h->people])
+                    ->values()->all(),
+                'bookings_today' => (int) ($todayCounts[$zoneId] ?? 0),
+            ])
+            ->all();
+    }
+
     /** "ตุลาคม 2569" */
     public static function monthLabel(Carbon $m): string
     {

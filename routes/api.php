@@ -13,3 +13,5 @@ Route::middleware('api.token')->group(function () {
 
 // สถิติการเข้าใช้งานเดือนปัจจุบัน ให้ระบบอื่นดึงไปใช้ — token แยก (LIBROOM_STATS_API_TOKEN)
 Route::get('/stats/usage', [StatsApiController::class, 'usage'])->middleware('api.token:stats_api_token');
+// ทั้งปี + เทียบเดือนก่อน + ราย zone (แดชบอร์ด LibBoard) — token เดียวกัน
+Route::get('/stats/usage/summary', [StatsApiController::class, 'summary'])->middleware('api.token:stats_api_token');
