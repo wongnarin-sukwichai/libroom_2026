@@ -11,7 +11,11 @@ Route::middleware('api.token')->group(function () {
     Route::get('/getAccess/{roomId}/{code}', [KioskController::class, 'getAccess']);
 });
 
-// สถิติการเข้าใช้งานเดือนปัจจุบัน ให้ระบบอื่นดึงไปใช้ — token แยก (LIBROOM_STATS_API_TOKEN)
-Route::get('/stats/usage', [StatsApiController::class, 'usage'])->middleware('api.token:stats_api_token');
-// ทั้งปี + เทียบเดือนก่อน + ราย zone (แดชบอร์ด LibBoard) — token เดียวกัน
-Route::get('/stats/usage/summary', [StatsApiController::class, 'summary'])->middleware('api.token:stats_api_token');
+// สถิติให้ระบบอื่นดึงไปใช้ — token แยกจาก kiosk, admin จัดการที่ ตั้งค่าระบบ › API token (App\Support\ApiToken)
+// ไม่เกิน 60 ครั้ง/นาที เหมือน libwork_new
+Route::middleware(['throttle:60,1', 'api.token:stats_api_token'])->group(function () {
+    // เดือนปัจจุบัน
+    Route::get('/stats/usage', [StatsApiController::class, 'usage']);
+    // ทั้งปี + เทียบเดือนก่อน + ราย zone (แดชบอร์ด LibBoard)
+    Route::get('/stats/usage/summary', [StatsApiController::class, 'summary']);
+});

@@ -192,6 +192,7 @@ settings   (key–value config ทั้งระบบ)
 | GET/POST/PUT/DELETE | `/admin/users` | จัดการ admin users |
 | GET/POST/DELETE | `/admin/kiosk-bypass` | จัดการ kiosk bypass codes |
 | GET/PUT | `/admin/settings` | ช่วงเวลาเปิด-ปิดระบบจอง + โควตารวมทุกโซน/วัน (global) — แท็บ Service Hours |
+| GET/POST/DELETE | `/admin/api-token` | token ของ API สถิติ: ดูสถานะ / สร้างใหม่ (คืน `new_token` ครั้งเดียว) / ยกเลิก — แท็บ API token (admin) |
 | PUT | `/admin/zones/{zone}/scan-prefix` | ตั้ง prefix สำหรับ generate scan_code |
 | POST/PUT | `/admin/rooms/{room}/scan-code` | สร้าง/แก้ scan_code ของห้อง |
 | GET | `/admin/zones/{zone}/qr-sheet` | หน้าพิมพ์ QR ทั้งโซน (Blade) |
@@ -201,7 +202,7 @@ settings   (key–value config ทั้งระบบ)
 | Method | URL | คำอธิบาย |
 |--------|-----|----------|
 | GET | `/api/getAccess/{roomId}/{code}` | Kiosk ตรวจสิทธิ์เข้าห้อง |
-| GET | `/api/stats/usage` | สถิติการเข้าใช้งาน **เดือนปัจจุบัน** ให้ระบบภายนอก — token แยก `LIBROOM_STATS_API_TOKEN` (`api.token:stats_api_token`) |
+| GET | `/api/stats/usage` | สถิติการเข้าใช้งาน **เดือนปัจจุบัน** ให้ระบบภายนอก — token แยกจาก kiosk (`api.token:stats_api_token` → `App\Support\ApiToken`): admin สร้าง/เปลี่ยน/ยกเลิกที่ ตั้งค่าระบบ › API token (เก็บ hash ใน `settings`, แสดงครั้งเดียว, ทีละ 1 อัน); ยังไม่เคยสร้างจากหน้าเว็บ = ใช้ `LIBROOM_STATS_API_TOKEN` ใน .env · throttle 60/นาที |
 | GET | `/api/stats/usage/summary` | ชุดเดียวจบสำหรับแดชบอร์ด LibBoard: รายเดือนทั้งปี (ปีปฏิทิน) + เทียบเดือนก่อน + ราย zone (คนแยกห้อง, รายชั่วโมงเดือนนี้, การจองวันนี้) — token เดียวกับด้านบน, ยอดรวมเท่านั้น (`UsageStats::zoneDetails`) |
 
 **สถิติการเข้าใช้งาน** (`App\Support\UsageStats`, ใช้ร่วม admin + API): นับ `bookings.status = checked_in`, 1 คน × 1 ห้อง × 1 วัน = 1 คน, จัดกลุ่ม location → zone รายเดือน — staff booking ไม่ถูกนับ (ไม่มีแถว bookings). หน้า admin = แท็บ "สถิติการเข้าใช้งาน" (admin+staff เห็น) → `GET /admin/stats/usage?from=Y-m&to=Y-m` (default เดือนนี้, สูงสุด 24 เดือน)

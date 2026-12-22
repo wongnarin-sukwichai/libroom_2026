@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AdminMemberController;
 use App\Http\Controllers\Admin\AdminOverviewController;
 use App\Http\Controllers\Admin\AdminRoomController;
 use App\Http\Controllers\Admin\AdminSettingController;
+use App\Http\Controllers\Admin\AdminApiTokenController;
 use App\Http\Controllers\Admin\AdminStatsController;
 use App\Http\Controllers\Admin\AdminTimeController;
 use App\Http\Controllers\Admin\AdminUserController;
@@ -50,6 +51,11 @@ Route::middleware(['auth:admin', 'role.admin'])->group(function () {
 
     Route::get('/admin/settings',  [AdminSettingController::class, 'index']);
     Route::put('/admin/settings',  [AdminSettingController::class, 'update']);
+
+    // token ของ API สถิติ (ให้ LibBoard ฯลฯ) — สร้าง/เปลี่ยน/ยกเลิก
+    Route::get('/admin/api-token',    [AdminApiTokenController::class, 'index']);
+    Route::post('/admin/api-token',   [AdminApiTokenController::class, 'store']);
+    Route::delete('/admin/api-token', [AdminApiTokenController::class, 'destroy']);
 
     Route::get('/admin/banners',            [AdminBannerController::class, 'index']);
     Route::post('/admin/banners',           [AdminBannerController::class, 'store']);

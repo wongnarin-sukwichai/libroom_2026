@@ -9,6 +9,7 @@ import Members from "../Components/Admin/Members.vue";
 import Rooms from "../Components/Admin/Rooms.vue";
 import Holidays from "../Components/Admin/Holidays.vue";
 import ServiceHours from "../Components/Admin/ServiceHours.vue";
+import ApiToken from "../Components/Admin/ApiToken.vue";
 import AdminUsers from "../Components/Admin/AdminUsers.vue";
 import KioskAccess from "../Components/Admin/KioskAccess.vue";
 import Banners from "../Components/Admin/Banners.vue";
@@ -30,6 +31,7 @@ type TabId =
     | "banners"
     | "holidays"
     | "service_hours"
+    | "api_token"
     | "admin_users"
     | "kiosk"
     | "usage_stats";
@@ -112,7 +114,7 @@ const toggleSidebar = () => {
     isSidebarCollapsed.value = !isSidebarCollapsed.value;
 };
 // โมดูล "ตั้งค่าระบบ" — admin เท่านั้น (backend บังคับด้วย middleware role.admin)
-const ADMIN_ONLY_TABS: TabId[] = ['admin_users', 'members', 'kiosk', 'rooms', 'banners', 'holidays', 'service_hours'];
+const ADMIN_ONLY_TABS: TabId[] = ['admin_users', 'members', 'kiosk', 'rooms', 'banners', 'holidays', 'service_hours', 'api_token'];
 const switchTab = (id: TabId) => {
     if (ADMIN_ONLY_TABS.includes(id) && !isAdmin.value) return;
     currentTab.value = id;
@@ -471,6 +473,21 @@ const logoutAdmin = async () => {
                         ></i>
                         <span v-show="!isSidebarCollapsed">เวลาให้บริการ</span>
                     </button>
+                    <button
+                        @click="switchTab('api_token')"
+                        :class="
+                            currentTab === 'api_token'
+                                ? 'nav-active text-white'
+                                : 'hover:bg-slate-800 hover:text-white'
+                        "
+                        class="relative flex items-center w-full gap-3 px-4 py-3 text-xs font-semibold transition-all rounded-xl"
+                    >
+                        <i
+                            class="w-4 text-sm text-center fa-solid fa-key"
+                            :class="currentTab === 'api_token' ? 'text-amber-400' : ''"
+                        ></i>
+                        <span v-show="!isSidebarCollapsed">API token</span>
+                    </button>
                     </template>
 
                     <!-- Section: รายงาน -->
@@ -638,6 +655,7 @@ const logoutAdmin = async () => {
                         <Banners v-else-if="currentTab === 'banners'" />
                         <Holidays v-else-if="currentTab === 'holidays'" />
                         <ServiceHours v-else-if="currentTab === 'service_hours'" />
+                        <ApiToken v-else-if="currentTab === 'api_token'" />
                         <AdminUsers v-else-if="currentTab === 'admin_users'" />
                         <KioskAccess v-else-if="currentTab === 'kiosk'" />
                         <UsageStats v-else-if="currentTab === 'usage_stats'" />
